@@ -1,65 +1,148 @@
-import Image from "next/image";
+"use client";
+
+import { FormEvent, useEffect, useState } from "react";
+
+type Link = {
+  id: number;
+  originalUrl: string;
+  alias: string;
+  expiresAt: string | null;
+  _count: {
+    clicks: number;
+  };
+};
 
 export default function Home() {
+  const [originalUrl, setOriginalUrl] = useState("");
+  const [alias, setAlias] = useState("");
+  const [expiresAt, setExpiresAt] = useState("");
+  const [links, setLinks] = useState<Link[]>([]);
+  const [message, setMessage] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  async function loadLinks() {
+    const response = await fetch("/api/links");
+    const data = await response.json();
+    setLinks(data);
+  }
+
+  useEffect(() => {
+    loadLinks();
+  }, []);
+
+  async function createLink(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setLoading(true);
+    setMessage("");
+
+    const response = await fetch("/api/links", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        originalUrl,
+        alias: alias || undefined,
+        expiresAt: expiresAt || undefined,
+      }),
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      setMessage(data.error);
+      setLoading(false);
+      return;
+    }
+
+    const shortUrl = `${window.location.origin}/${data.alias}`;
+
+    setMessage(`Created: ${shortUrl}`);
+    setOriginalUrl("");
+    setAlias("");
+    setExpiresAt("");
+    setLoading(false);
+    await loadLinks();
+  }
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+    <main className="mx-auto min-h-screen max-w-4xl px-6 py-16">
+      <h1 className="text-4xl font-bold">LinkPulse</h1>
+      <p className="mt-2 text-gray-600">
+        Create short links and monitor their performance.
+      </p>
+
+      <form
+        onSubmit={createLink}
+        className="mt-10 space-y-4 rounded-2xl border p-6 shadow-sm"
+      >
+        <input
+          type="url"
+          placeholder="https://example.com/long-address"
+          value={originalUrl}
+          onChange={(event) => setOriginalUrl(event.target.value)}
+          required
+          className="w-full rounded-lg border p-3"
         />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
+
+        <input
+          type="text"
+          placeholder="Custom alias (optional)"
+          value={alias}
+          onChange={(event) => setAlias(event.target.value)}
+          className="w-full rounded-lg border p-3"
+        />
+
+        <label className="block text-sm text-gray-600">
+          Expiration date (optional)
+        </label>
+
+        <input
+          type="datetime-local"
+          value={expiresAt}
+          onChange={(event) => setExpiresAt(event.target.value)}
+          className="w-full rounded-lg border p-3"
+        />
+
+        <button
+          type="submit"
+          disabled={loading}
+          className="rounded-lg bg-black px-5 py-3 text-white disabled:opacity-50"
+        >
+          {loading ? "Creating..." : "Shorten URL"}
+        </button>
+
+        {message && <p className="text-sm">{message}</p>}
+      </form>
+
+      <section className="mt-12">
+        <h2 className="text-2xl font-semibold">Your links</h2>
+
+        <div className="mt-4 space-y-4">
+          {links.map((link) => (
+            <article
+              key={link.id}
+              className="rounded-xl border p-5"
             >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+              <a
+                href={`/${link.alias}`}
+                target="_blank"
+                className="font-semibold text-blue-600"
+              >
+                {window.location.origin}/{link.alias}
+              </a>
+
+              <p className="mt-2 truncate text-sm text-gray-600">
+                {link.originalUrl}
+              </p>
+
+              <p className="mt-2 text-sm">
+                {link._count.clicks} clicks
+              </p>
+            </article>
+          ))}
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+      </section>
+    </main>
   );
 }

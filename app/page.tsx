@@ -78,6 +78,7 @@ export default function Home() {
       >
         <input
           type="url"
+          aria-label="URL to shorten"
           placeholder="https://example.com/long-address"
           value={originalUrl}
           onChange={(event) => setOriginalUrl(event.target.value)}
